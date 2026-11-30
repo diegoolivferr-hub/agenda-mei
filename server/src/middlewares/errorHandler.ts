@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { env } from '../config/env';
 
 export function errorHandler(
   err: any,
@@ -10,20 +11,23 @@ export function errorHandler(
     rota: `${req.method} ${req.originalUrl}`,
     mensagem: err.message,
     codigo: err.code,
+    ...(env.IS_PRODUCTION ? {} : { stack: err.stack }),
   });
 
   // Erros de conexão do PostgreSQL
   if (err.code === 'ECONNREFUSED' || err.code === 'ENOTFOUND' || err.code === 'ETIMEDOUT') {
     res.status(503).json({
-      erro: 'Serviço de banco de dados temporariamente indisponível. Verifique se o PostgreSQL está em execução.',
+      erro: 'Serviço de banco de dados temporariamente indisponível.',
     });
     return;
   }
 
-  // Falha de autenticação do PostgreSQL (senha errada / usuário inválido)
+  // Falha de autenticação do PostgreSQL
   if (err.code === '28P01') {
     res.status(503).json({
-      erro: 'Falha na autenticação com o PostgreSQL. Verifique usuário e senha no arquivo .env.',
+      erro: env.IS_PRODUCTION
+        ? 'Serviço de banco de dados temporariamente indisponível.'
+        : 'Falha na autenticação com o PostgreSQL. Verifique usuário e senha no arquivo .env.',
     });
     return;
   }
@@ -32,7 +36,6 @@ export function errorHandler(
   if (err.code === '23505') {
     res.status(409).json({
       erro: 'Registro duplicado. Já existe um cadastro com os dados informados.',
-      detalhe: err.detail,
     });
     return;
   }
@@ -46,9 +49,10 @@ export function errorHandler(
   }
 
   const statusCode = err.statusCode || 500;
-  const mensagem = statusCode === 500 
-    ? 'Ocorreu um erro interno no servidor.' 
-    : err.message;
+  const mensagem =
+    statusCode >= 500
+      ? 'Ocorreu um erro interno no servidor.'
+      : err.message;
 
   res.status(statusCode).json({ erro: mensagem });
 }

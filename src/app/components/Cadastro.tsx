@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { UserPlus, ArrowLeft, User, FileText, Lock, Briefcase } from 'lucide-react';
 import type { User as UserType } from '@/app/App';
+import { authService } from '@/app/services/authService';
+import { getApiErrorMessage } from '@/app/services/api';
 
 interface CadastroProps {
   onCadastro: (user: UserType) => void;
@@ -16,15 +18,41 @@ export default function Cadastro({ onCadastro, onVoltar }: CadastroProps) {
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErro('');
     setSucesso(false);
 
-    // Validações
-    if (!nome || !cnpj || !areaAtuacao || !login || !senha || !confirmarSenha) {
+    const nomeTrimmed = nome.trim();
+    const cnpjTrimmed = cnpj.trim();
+    const areaTrimmed = areaAtuacao.trim();
+    const loginTrimmed = login.trim();
+
+    // Validações alinhadas ao schema do backend
+    if (!nomeTrimmed || !cnpjTrimmed || !areaTrimmed || !loginTrimmed || !senha || !confirmarSenha) {
       setErro('Por favor, preencha todos os campos');
+      return;
+    }
+
+    if (nomeTrimmed.length < 2) {
+      setErro('O nome deve ter no mínimo 2 caracteres');
+      return;
+    }
+
+    if (cnpjTrimmed.length < 14) {
+      setErro('CNPJ inválido ou incompleto (mínimo 14 caracteres)');
+      return;
+    }
+
+    if (areaTrimmed.length < 2) {
+      setErro('Informe a área de atuação');
+      return;
+    }
+
+    if (loginTrimmed.length < 3) {
+      setErro('O login deve ter pelo menos 3 caracteres');
       return;
     }
 
@@ -38,23 +66,24 @@ export default function Cadastro({ onCadastro, onVoltar }: CadastroProps) {
       return;
     }
 
-    // Criar novo usuário MEI
-    const newUser: UserType = {
-      id: Date.now().toString(),
-      nome,
-      cnpj,
-      areaAtuacao,
-      login
-    };
+    setIsSubmitting(true);
+    try {
+      const response = await authService.register({
+        nome: nomeTrimmed,
+        cnpj: cnpjTrimmed,
+        areaAtuacao: areaTrimmed,
+        login: loginTrimmed,
+        senha,
+      });
 
-    // Salvar no localStorage
-    localStorage.setItem('agendaMeiUser', JSON.stringify(newUser));
-    localStorage.setItem('agendaMeiPassword', senha);
-
-    setSucesso(true);
-    setTimeout(() => {
-      onCadastro(newUser);
-    }, 1500);
+      setSucesso(true);
+      setTimeout(() => {
+        onCadastro(response.user);
+      }, 1000);
+    } catch (err) {
+      setErro(getApiErrorMessage(err, 'Não foi possível concluir o cadastro.'));
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -211,17 +240,18 @@ export default function Cadastro({ onCadastro, onVoltar }: CadastroProps) {
             <button
               type="button"
               onClick={onVoltar}
-              className="flex-1 bg-gray-200 text-gray-700 py-3 px-4 rounded-lg hover:bg-gray-300 transition-colors font-medium flex items-center justify-center gap-2"
+              disabled={isSubmitting || sucesso}
+              className="flex-1 bg-gray-200 text-gray-700 py-3 px-4 rounded-lg hover:bg-gray-300 transition-colors font-medium flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <ArrowLeft className="w-5 h-5" />
               Voltar
             </button>
             <button
               type="submit"
-              disabled={sucesso}
+              disabled={isSubmitting || sucesso}
               className="flex-1 bg-emerald-600 text-white py-3 px-4 rounded-lg hover:bg-emerald-700 transition-colors font-medium shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Salvar
+              {isSubmitting ? 'Salvando...' : 'Salvar'}
             </button>
           </div>
         </form>

@@ -1,57 +1,45 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { LogIn, User, Lock } from 'lucide-react';
 import type { User as UserType } from '@/app/App';
+import { authService } from '@/app/services/authService';
+import { getApiErrorMessage } from '@/app/services/api';
 
 interface LoginProps {
   onLogin: (user: UserType) => void;
   onCriarConta: () => void;
+  initialMessage?: string;
 }
 
-export default function Login({ onLogin, onCriarConta }: LoginProps) {
+export default function Login({ onLogin, onCriarConta, initialMessage }: LoginProps) {
   const [login, setLogin] = useState('');
   const [senha, setSenha] = useState('');
-  const [erro, setErro] = useState('');
+  const [erro, setErro] = useState(initialMessage || '');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (initialMessage) {
+      setErro(initialMessage);
+    }
+  }, [initialMessage]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErro('');
 
-    if (!login || !senha) {
+    const loginTrimmed = login.trim();
+    if (!loginTrimmed || !senha) {
       setErro('Por favor, preencha todos os campos');
       return;
     }
 
-    // Verificar se existe usuário cadastrado
-    const savedUser = localStorage.getItem('agendaMeiUser');
-    const savedPassword = localStorage.getItem('agendaMeiPassword');
-
-    if (savedUser && savedPassword) {
-      // Validar credenciais
-      const user = JSON.parse(savedUser);
-      if (user.login === login && savedPassword === senha) {
-        onLogin(user);
-      } else {
-        setErro('Login ou senha incorretos');
-      }
-    } else {
-      // Primeiro acesso - usar dados mock
-      const mockUser: UserType = {
-        id: '1',
-        nome: 'João Silva',
-        cnpj: '12.345.678/0001-90',
-        areaAtuacao: 'Serviços de TI',
-        login: login,
-        email: 'joao.silva@email.com',
-        telefone: '(11) 98765-4321',
-        endereco: 'Rua das Flores, 123 - São Paulo/SP',
-        nomeEmpresa: 'João Silva - Serviços Diversos MEI'
-      };
-
-      // Salvar usuário e senha para próximo login
-      localStorage.setItem('agendaMeiUser', JSON.stringify(mockUser));
-      localStorage.setItem('agendaMeiPassword', senha);
-
-      onLogin(mockUser);
+    setIsSubmitting(true);
+    try {
+      const response = await authService.login(loginTrimmed, senha);
+      onLogin(response.user);
+    } catch (err) {
+      setErro(getApiErrorMessage(err, 'Não foi possível realizar o login.'));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -83,7 +71,8 @@ export default function Login({ onLogin, onCriarConta }: LoginProps) {
                 type="text"
                 value={login}
                 onChange={(e) => setLogin(e.target.value)}
-                className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                disabled={isSubmitting}
+                className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 disabled:bg-gray-50"
                 placeholder="Digite seu login"
               />
             </div>
@@ -103,7 +92,8 @@ export default function Login({ onLogin, onCriarConta }: LoginProps) {
                 type="password"
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
-                className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                disabled={isSubmitting}
+                className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 disabled:bg-gray-50"
                 placeholder="Digite sua senha"
               />
             </div>
@@ -119,9 +109,10 @@ export default function Login({ onLogin, onCriarConta }: LoginProps) {
           {/* Botão Entrar */}
           <button
             type="submit"
-            className="w-full bg-emerald-600 text-white py-3 px-4 rounded-lg hover:bg-emerald-700 transition-colors font-medium shadow-md hover:shadow-lg"
+            disabled={isSubmitting}
+            className="w-full bg-emerald-600 text-white py-3 px-4 rounded-lg hover:bg-emerald-700 transition-colors font-medium shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Entrar
+            {isSubmitting ? 'Entrando...' : 'Entrar'}
           </button>
         </form>
 
@@ -130,18 +121,13 @@ export default function Login({ onLogin, onCriarConta }: LoginProps) {
           <p className="text-gray-600">
             Não tem uma conta?{' '}
             <button
+              type="button"
               onClick={onCriarConta}
-              className="text-emerald-600 hover:text-emerald-700 font-medium hover:underline"
+              disabled={isSubmitting}
+              className="text-emerald-600 hover:text-emerald-700 font-medium hover:underline disabled:opacity-50"
             >
               Criar conta
             </button>
-          </p>
-        </div>
-
-        {/* Dica de demonstração */}
-        <div className="mt-6 bg-emerald-50 border border-emerald-200 rounded-lg p-3">
-          <p className="text-xs text-emerald-800 text-center">
-            💡 <strong>Dica:</strong> Digite qualquer login e senha para acessar a demonstração
           </p>
         </div>
       </div>

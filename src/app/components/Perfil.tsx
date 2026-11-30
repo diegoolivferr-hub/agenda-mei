@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { User as UserIcon, Camera, Save, Building2, Mail, Phone, MapPin, FileText, Shield } from 'lucide-react';
 import type { User } from '@/app/App';
+import { authService } from '@/app/services/authService';
+import { getApiErrorMessage } from '@/app/services/api';
 
 interface PerfilProps {
   user: User;
@@ -11,7 +13,43 @@ export default function Perfil({ user, onUpdateUser }: PerfilProps) {
   const [editando, setEditando] = useState(false);
   const [formData, setFormData] = useState<User>(user);
   const [sucesso, setSucesso] = useState(false);
+  const [erro, setErro] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [previewFoto, setPreviewFoto] = useState(user.fotoPerfil || '');
+
+  useEffect(() => {
+    setFormData(user);
+    setPreviewFoto(user.fotoPerfil || '');
+  }, [user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoading(true);
+    authService
+      .getProfile()
+      .then((profile) => {
+        if (!cancelled) {
+          setFormData(profile);
+          setPreviewFoto(profile.fotoPerfil || '');
+          onUpdateUser(profile);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setErro(getApiErrorMessage(err, 'Não foi possível carregar os dados do perfil.'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleInputChange = (field: keyof User, value: string) => {
     setFormData({ ...formData, [field]: value });
@@ -30,16 +68,45 @@ export default function Perfil({ user, onUpdateUser }: PerfilProps) {
     }
   };
 
-  const handleSalvar = () => {
-    onUpdateUser(formData);
-    setEditando(false);
-    setSucesso(true);
-    setTimeout(() => setSucesso(false), 3000);
+  const handleSalvar = async () => {
+    setErro('');
+    setSucesso(false);
+
+    if (!formData.nome || formData.nome.trim().length < 2) {
+      setErro('O nome completo deve ter no mínimo 2 caracteres.');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const res = await authService.updateProfile({
+        nome: formData.nome.trim(),
+        cnpj: formData.cnpj,
+        areaAtuacao: formData.areaAtuacao,
+        email: (formData.email || '').trim(),
+        telefone: (formData.telefone || '').trim(),
+        endereco: (formData.endereco || '').trim(),
+        nomeEmpresa: (formData.nomeEmpresa || '').trim(),
+        fotoPerfil: formData.fotoPerfil || null,
+      });
+
+      onUpdateUser(res.user);
+      setFormData(res.user);
+      setPreviewFoto(res.user.fotoPerfil || '');
+      setEditando(false);
+      setSucesso(true);
+      setTimeout(() => setSucesso(false), 3000);
+    } catch (err) {
+      setErro(getApiErrorMessage(err, 'Não foi possível atualizar o perfil.'));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleCancelar = () => {
     setFormData(user);
     setPreviewFoto(user.fotoPerfil || '');
+    setErro('');
     setEditando(false);
   };
 
@@ -58,6 +125,19 @@ export default function Perfil({ user, onUpdateUser }: PerfilProps) {
             ✓
           </div>
           <span className="font-medium">Perfil atualizado com sucesso!</span>
+        </div>
+      )}
+
+      {/* Mensagem de Erro */}
+      {erro && (
+        <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-lg text-sm">
+          {erro}
+        </div>
+      )}
+
+      {isLoading && (
+        <div className="mb-6 bg-white rounded-lg shadow-sm p-4 text-sm text-gray-500">
+          Carregando informações atualizadas do perfil...
         </div>
       )}
 
@@ -151,17 +231,21 @@ export default function Perfil({ user, onUpdateUser }: PerfilProps) {
               ) : (
                 <div className="flex gap-2">
                   <button
+                    type="button"
                     onClick={handleCancelar}
-                    className="bg-gray-200 text-gray-700 px-6 py-2 rounded-lg hover:bg-gray-300 transition-colors"
+                    disabled={isSaving}
+                    className="bg-gray-200 text-gray-700 px-6 py-2 rounded-lg hover:bg-gray-300 transition-colors disabled:opacity-50"
                   >
                     Cancelar
                   </button>
                   <button
+                    type="button"
                     onClick={handleSalvar}
-                    className="bg-emerald-600 text-white px-6 py-2 rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-2"
+                    disabled={isSaving}
+                    className="bg-emerald-600 text-white px-6 py-2 rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-2 disabled:opacity-50"
                   >
                     <Save className="w-5 h-5" />
-                    Salvar
+                    {isSaving ? 'Salvando...' : 'Salvar'}
                   </button>
                 </div>
               )}

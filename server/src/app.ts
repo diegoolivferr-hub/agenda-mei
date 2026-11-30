@@ -1,15 +1,35 @@
 import express, { Request, Response } from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import { env } from './config/env';
 import apiRoutes from './routes';
 import { errorHandler } from './middlewares/errorHandler';
 
 const app = express();
 
-// CORS configurado para o front-end
+// Confia no proxy reverso do Render/Vercel para identificar IP real no rate limiting
+app.set('trust proxy', 1);
+
+// Cabeçalhos de segurança HTTP
+app.use(helmet());
+
+// CORS configurado para aceitar múltiplas origens separadas por vírgula e sem barra final
 app.use(
   cors({
-    origin: env.CORS_ORIGIN,
+    origin: (origin, callback) => {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+
+      const normalizedOrigin = origin.replace(/\/+$/, '');
+      if (env.CORS_ORIGINS.includes(normalizedOrigin)) {
+        callback(null, true);
+        return;
+      }
+
+      callback(null, false);
+    },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,

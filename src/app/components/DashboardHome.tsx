@@ -1,7 +1,12 @@
-import { useState, useEffect } from 'react';
-import { Calendar, AlertCircle, Briefcase, Users, ArrowRight, Bell } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Calendar, Briefcase, Users, ArrowRight, Bell } from 'lucide-react';
 import type { User } from '@/app/App';
 import type { MenuItem } from '@/app/components/Dashboard';
+import { appointmentService, type CompromissoItem } from '@/app/services/appointmentService';
+import { serviceService, type ServicoItem } from '@/app/services/serviceService';
+import { clientService } from '@/app/services/clientService';
+import type { Cliente } from '@/app/components/Clientes';
+import { formatLocalDateISO, getApiErrorMessage } from '@/app/services/api';
 
 interface DashboardHomeProps {
   user: User;
@@ -10,90 +15,103 @@ interface DashboardHomeProps {
 
 export default function DashboardHome({ user, onMenuChange }: DashboardHomeProps) {
   const [prazosProximos, setPrazosProximos] = useState<any[]>([]);
-  const [compromissosProximos, setCompromissosProximos] = useState<any[]>([]);
+  const [compromissosProximos, setCompromissosProximos] = useState<CompromissoItem[]>([]);
   const [compromissosHoje, setCompromissosHoje] = useState(0);
   const [compromissosSemana, setCompromissosSemana] = useState(0);
-  const [totalServicos, setTotalServicos] = useState(0);
+  const [servicosAtivos, setServicosAtivos] = useState(0);
+  const [totalServicosCadastrados, setTotalServicosCadastrados] = useState(0);
   const [totalClientes, setTotalClientes] = useState(0);
+  const [clientes, setClientes] = useState<Cliente[]>([]);
+  const [servicos, setServicos] = useState<ServicoItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [erro, setErro] = useState('');
 
-  useEffect(() => {
-    // Carregar prazos do localStorage
+  const carregarResumo = useCallback(async () => {
+    setIsLoading(true);
+    setErro('');
+
+    // Prazos ainda não possuem endpoint no backend (permanece em armazenamento local quando utilizado)
     const savedPrazos = localStorage.getItem('agendaMeiPrazos');
     if (savedPrazos) {
-      const prazos = JSON.parse(savedPrazos);
-      const hoje = new Date();
-      hoje.setHours(0, 0, 0, 0);
-      
-      // Filtrar prazos pendentes nos próximos 7 dias
-      const proximos = prazos
-        .filter((p: any) => p.status === 'pendente')
-        .map((p: any) => {
-          const vencimento = new Date(p.dataVencimento + 'T00:00:00');
-          const dias = Math.ceil((vencimento.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24));
-          return { ...p, diasAteVencimento: dias };
-        })
-        .filter((p: any) => p.diasAteVencimento >= 0 && p.diasAteVencimento <= 7)
-        .sort((a: any, b: any) => a.diasAteVencimento - b.diasAteVencimento)
-        .slice(0, 3);
-      
-      setPrazosProximos(proximos);
+      try {
+        const prazos = JSON.parse(savedPrazos);
+        const hoje = new Date();
+        hoje.setHours(0, 0, 0, 0);
+
+        const proximos = prazos
+          .filter((p: any) => p.status === 'pendente')
+          .map((p: any) => {
+            const vencimento = new Date(p.dataVencimento + 'T00:00:00');
+            const dias = Math.ceil((vencimento.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24));
+            return { ...p, diasAteVencimento: dias };
+          })
+          .filter((p: any) => p.diasAteVencimento >= 0 && p.diasAteVencimento <= 7)
+          .sort((a: any, b: any) => a.diasAteVencimento - b.diasAteVencimento)
+          .slice(0, 3);
+
+        setPrazosProximos(proximos);
+      } catch {
+        setPrazosProximos([]);
+      }
+    } else {
+      setPrazosProximos([]);
     }
 
-    // Carregar compromissos do localStorage
-    const savedCompromissos = localStorage.getItem('agendaMeiCompromissos');
-    if (savedCompromissos) {
-      const compromissos = JSON.parse(savedCompromissos);
+    try {
+      const [listaCompromissos, listaServicos, listaClientes] = await Promise.all([
+        appointmentService.list(),
+        serviceService.list(),
+        clientService.list(),
+      ]);
+
+      setServicos(listaServicos);
+      setClientes(listaClientes);
+
       const hoje = new Date();
       hoje.setHours(0, 0, 0, 0);
-      const hojeDateStr = hoje.toISOString().split('T')[0];
-      
-      // Calcular data de uma semana adiante
+      const hojeDateStr = formatLocalDateISO(hoje);
+
       const umaSemana = new Date(hoje);
       umaSemana.setDate(umaSemana.getDate() + 7);
-      const umaSemanaDateStr = umaSemana.toISOString().split('T')[0];
-      
-      // Compromissos de hoje
-      const compHoje = compromissos.filter((c: any) => c.data === hojeDateStr && c.status === 'agendado').length;
+      const umaSemanaDateStr = formatLocalDateISO(umaSemana);
+
+      const compHoje = listaCompromissos.filter(
+        (c) => c.data === hojeDateStr && c.status === 'agendado'
+      ).length;
       setCompromissosHoje(compHoje);
-      
-      // Compromissos da semana
-      const compSemana = compromissos.filter((c: any) => c.data >= hojeDateStr && c.data <= umaSemanaDateStr && c.status === 'agendado').length;
+
+      const compSemana = listaCompromissos.filter(
+        (c) => c.data >= hojeDateStr && c.data <= umaSemanaDateStr && c.status === 'agendado'
+      ).length;
       setCompromissosSemana(compSemana);
-      
-      // Próximos compromissos para exibição
-      const proximos = compromissos
-        .filter((c: any) => c.data >= hojeDateStr)
-        .sort((a: any, b: any) => {
-          if (a.data === b.data) {
-            return a.hora.localeCompare(b.hora);
-          }
-          return a.data.localeCompare(b.data);
-        })
+
+      const proximos = listaCompromissos
+        .filter((c) => c.data >= hojeDateStr)
+        .sort((a, b) =>
+          a.data === b.data ? a.hora.localeCompare(b.hora) : a.data.localeCompare(b.data)
+        )
         .slice(0, 3);
-      
+
       setCompromissosProximos(proximos);
-    }
-
-    // Carregar serviços do localStorage
-    const savedServicos = localStorage.getItem('agendaMeiServicos');
-    if (savedServicos) {
-      const servicos = JSON.parse(savedServicos);
-      setTotalServicos(servicos.filter((s: any) => s.disponivel).length);
-    }
-
-    // Carregar clientes do localStorage
-    const savedClientes = localStorage.getItem('agendaMeiClientes');
-    if (savedClientes) {
-      const clientes = JSON.parse(savedClientes);
-      setTotalClientes(clientes.length);
+      setServicosAtivos(listaServicos.filter((s) => s.disponivel).length);
+      setTotalServicosCadastrados(listaServicos.length);
+      setTotalClientes(listaClientes.length);
+    } catch (err) {
+      setErro(getApiErrorMessage(err, 'Não foi possível carregar os indicadores do painel.'));
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
+  useEffect(() => {
+    carregarResumo();
+  }, [carregarResumo, user.id]);
+
   const estatisticas = [
-    { label: 'Compromissos Hoje', valor: compromissosHoje.toString(), icon: Calendar, cor: 'bg-blue-500', action: () => onMenuChange('agenda') },
-    { label: 'Compromissos na Semana', valor: compromissosSemana.toString(), icon: Calendar, cor: 'bg-purple-500', action: () => onMenuChange('agenda') },
-    { label: 'Serviços Ativos', valor: totalServicos.toString(), icon: Briefcase, cor: 'bg-emerald-500', action: () => onMenuChange('servicos') },
-    { label: 'Clientes Cadastrados', valor: totalClientes.toString(), icon: Users, cor: 'bg-orange-500', action: () => onMenuChange('clientes') },
+    { label: 'Compromissos Hoje', valor: isLoading ? '...' : compromissosHoje.toString(), icon: Calendar, cor: 'bg-blue-500', action: () => onMenuChange('agenda') },
+    { label: 'Compromissos na Semana', valor: isLoading ? '...' : compromissosSemana.toString(), icon: Calendar, cor: 'bg-purple-500', action: () => onMenuChange('agenda') },
+    { label: 'Serviços Ativos', valor: isLoading ? '...' : servicosAtivos.toString(), icon: Briefcase, cor: 'bg-emerald-500', action: () => onMenuChange('servicos') },
+    { label: 'Clientes Cadastrados', valor: isLoading ? '...' : totalClientes.toString(), icon: Users, cor: 'bg-orange-500', action: () => onMenuChange('clientes') },
   ];
 
   const getDiasText = (dias: number) => {
@@ -103,23 +121,15 @@ export default function DashboardHome({ user, onMenuChange }: DashboardHomeProps
   };
 
   const getClienteNome = (clienteId: number, clienteNome?: string) => {
-    const savedClientes = localStorage.getItem('agendaMeiClientes');
-    if (savedClientes) {
-      const clientes = JSON.parse(savedClientes);
-      const cliente = clientes.find((c: any) => c.id === clienteId);
-      return cliente?.nome || clienteNome || 'Cliente não encontrado';
-    }
-    return clienteNome || 'Cliente não encontrado';
+    if (clienteNome) return clienteNome;
+    const cliente = clientes.find((c) => c.id === clienteId);
+    return cliente?.nome || 'Cliente não encontrado';
   };
 
   const getServicoNome = (servicoId: number, servicoNome?: string) => {
-    const savedServicos = localStorage.getItem('agendaMeiServicos');
-    if (savedServicos) {
-      const servicos = JSON.parse(savedServicos);
-      const servico = servicos.find((s: any) => s.id === servicoId);
-      return servico?.descricao || servicoNome || 'Serviço não encontrado';
-    }
-    return servicoNome || 'Serviço não encontrado';
+    if (servicoNome) return servicoNome;
+    const servico = servicos.find((s) => s.id === servicoId);
+    return servico?.descricao || 'Serviço não encontrado';
   };
 
   return (
@@ -131,6 +141,19 @@ export default function DashboardHome({ user, onMenuChange }: DashboardHomeProps
         </h1>
         <p className="text-gray-600">Aqui está um resumo das suas atividades</p>
       </div>
+
+      {erro && (
+        <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-lg text-sm flex items-center justify-between">
+          <span>{erro}</span>
+          <button
+            type="button"
+            onClick={carregarResumo}
+            className="text-red-800 font-medium underline ml-4"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
 
       {/* Cards de Estatísticas */}
       <div className="grid grid-cols-4 gap-6 mb-8">
@@ -218,7 +241,10 @@ export default function DashboardHome({ user, onMenuChange }: DashboardHomeProps
               <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
                 <Bell className="w-5 h-5 text-amber-600" />
               </div>
-              <h2 className="text-xl font-bold text-gray-800">Prazos Próximos</h2>
+              <div>
+                <h2 className="text-xl font-bold text-gray-800">Prazos Próximos</h2>
+                <p className="text-xs text-gray-500">Armazenamento local (sem endpoint na API)</p>
+              </div>
             </div>
             <button
               onClick={() => onMenuChange('alertas')}
@@ -299,7 +325,9 @@ export default function DashboardHome({ user, onMenuChange }: DashboardHomeProps
           <div className="grid grid-cols-3 gap-6">
             <div className="text-center p-4 bg-gray-50 rounded-lg">
               <p className="text-gray-600 text-sm mb-2">Serviços Cadastrados</p>
-              <p className="text-3xl font-bold text-emerald-600">{totalServicos}</p>
+              <p className="text-3xl font-bold text-emerald-600">
+                {isLoading ? '...' : totalServicosCadastrados}
+              </p>
               <button
                 onClick={() => onMenuChange('servicos')}
                 className="mt-3 text-emerald-600 hover:text-emerald-700 text-sm font-medium"
@@ -310,7 +338,9 @@ export default function DashboardHome({ user, onMenuChange }: DashboardHomeProps
 
             <div className="text-center p-4 bg-gray-50 rounded-lg">
               <p className="text-gray-600 text-sm mb-2">Clientes Cadastrados</p>
-              <p className="text-3xl font-bold text-orange-600">{totalClientes}</p>
+              <p className="text-3xl font-bold text-orange-600">
+                {isLoading ? '...' : totalClientes}
+              </p>
               <button
                 onClick={() => onMenuChange('clientes')}
                 className="mt-3 text-emerald-600 hover:text-emerald-700 text-sm font-medium"

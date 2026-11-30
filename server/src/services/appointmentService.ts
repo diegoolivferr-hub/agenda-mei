@@ -5,7 +5,10 @@ function formatData(val: string | Date): string {
   if (typeof val === 'string') {
     return val.split('T')[0];
   }
-  return val.toISOString().split('T')[0];
+  const year = val.getFullYear();
+  const month = String(val.getMonth() + 1).padStart(2, '0');
+  const day = String(val.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function mapAppointmentRow(row: any): Appointment {
