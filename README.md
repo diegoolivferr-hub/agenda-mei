@@ -213,15 +213,48 @@ Todas as rotas da API estão sob o prefixo `/api`.
 ## 📊 Status de Implementação
 
 ### ✅ Funcionalidades Concluídas
-- [x] Front-end prototipado com telas de Login, Cadastro, Dashboard, Clientes, Catálogo de Serviços, Agenda e Perfil.
-- [x] Estrutura completa do back-end em Node.js + Express + TypeScript com separação de responsabilidades (Rotas, Controladores, Serviços, Configurações e Middlewares).
-- [x] Endpoint de monitoramento de saúde da API (`GET /api/health`) com diagnóstico dinâmico de conectividade ao PostgreSQL.
-- [x] Script DDL relacional completo (`server/src/db/schema.sql`) com tabelas de usuários, clientes, serviços e agendamentos, constraints `CHECK`, `FOREIGN KEY` e índices.
-- [x] Validação estrutural de payloads de entrada via **Zod** para todas as rotas.
-- [x] Segurança de credenciais: Hash de senhas via **bcryptjs** (sem senhas em texto puro) e geração de tokens **JWT**.
-- [x] Camada de serviços HTTP no front-end (`src/app/services/`) com centralização de chamadas à API e gerenciamento de tokens.
-- [x] Arquivos `.env.example` sem dados sensíveis e `.gitignore` devidamente configurado para impedir vazamento de credenciais.
 
-### ⏳ Dependências de Configuração Externa / Pendências Futuras
-- [ ] Conexão efetiva do banco de dados PostgreSQL (requer que o operador configure a senha do usuário local no arquivo `.env` e crie a base `agenda_mei`).
-- [ ] Transição gradual do armazenamento do front-end (`localStorage`) para consumo exclusivo da API REST via os serviços criados em `src/app/services/` após a ativação do banco de dados.
+- [x] Front-end desenvolvido com React, TypeScript e Vite, contemplando Login, Cadastro, Dashboard, Clientes, Catálogo de Serviços, Agenda e Perfil.
+- [x] Back-end desenvolvido em Node.js + Express + TypeScript, com arquitetura organizada em Rotas, Controladores, Serviços, Configurações e Middlewares.
+- [x] API REST integrada ao front-end por meio de serviços HTTP centralizados.
+- [x] Autenticação de usuários com cadastro, login, JWT e senhas protegidas por hash bcryptjs.
+- [x] Operações de cadastro, consulta, edição e exclusão de clientes integradas à API.
+- [x] Gerenciamento de serviços integrado à API.
+- [x] Gerenciamento de compromissos integrado à API, incluindo cadastro, edição e atualização de status.
+- [x] Dashboard integrado à API para consulta de indicadores e agendamentos.
+- [x] Endpoint de monitoramento da API (`GET /api/health`) com diagnóstico de conectividade ao PostgreSQL.
+- [x] Banco de dados PostgreSQL configurado e conectado em ambiente de produção.
+- [x] Script DDL (`server/src/db/schema.sql`) executado no banco de produção, criando a estrutura relacional.
+- [x] Validação de dados de entrada com Zod.
+- [x] Configuração de segurança com Helmet, CORS, rate limiting e proteção de credenciais.
+- [x] Arquivos `.env.example` e `.gitignore` configurados para proteger informações sensíveis.
+- [x] Front-end publicado na Vercel.
+- [x] Back-end publicado no Render.
+- [x] Integração entre front-end, API e PostgreSQL validada em produção.
+- [x] Fluxos de cadastro, login, clientes, serviços e agenda testados no ambiente publicado.
+
+### ⏳ Funcionalidades Integradas Aguardando Validação
+
+- [ ] Edição e atualização dos dados do perfil em produção.
+
+### 🚧 Pendências de Implementação
+
+- [ ] **Alertas e Prazos:** migrar o armazenamento atual em `localStorage` para persistência na API e no PostgreSQL.
+- [ ] **Relatórios:** substituir os dados estáticos por informações reais da API.
+- [ ] **Exportação:** implementar a geração e exportação funcional de relatórios em PDF e Excel.
+
+### 🌐 Ambientes de Produção
+
+- **Front-end:** https://agenda-mei-pi.vercel.app/
+- **Back-end / API:** https://agenda-mei.onrender.com
+- **Banco de dados:** PostgreSQL hospedado no Render.
+
+### 🛠️ Tecnologias Utilizadas
+
+- **Front-end:** React, TypeScript, Vite e Tailwind CSS.
+- **Back-end:** Node.js, Express e TypeScript.
+- **Banco de dados:** PostgreSQL.
+- **Autenticação:** JWT e bcryptjs.
+- **Validação:** Zod.
+- **Hospedagem do Front-end:** Vercel.
+- **Hospedagem do Back-end e Banco de Dados:** Render.

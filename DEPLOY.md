@@ -98,11 +98,19 @@ Saída esperada:
 
 ---
 
-## 4. Checklist Pré-Deploy
+## 4. Status de Implantação em Produção
 
-- [ ] Código atualizado enviado ao GitHub (`git status` limpo, sem arquivos `.env` reais).
-- [ ] Banco PostgreSQL criado no Render e `npm run db:init` executado com sucesso.
-- [ ] Variáveis de ambiente configuradas no Render (`NODE_ENV`, `DATABASE_URL`, `DB_SSL`, `JWT_SECRET`, `CORS_ORIGIN`).
-- [ ] `/api/health` respondendo `200 OK` no Render.
-- [ ] `VITE_API_URL` configurada na Vercel apontando para `https://<backend>.onrender.com/api`.
-- [ ] Testado em produção: Cadastro, Login, Clientes, Serviços, Agenda e Perfil.
+**Endereços publicados:**
+- **Frontend (Vercel):** https://agenda-mei-pi.vercel.app/
+- **Backend (Render):** https://agenda-mei.onrender.com
+- **Banco de Dados:** PostgreSQL no Render conectado e inicializado com `schema.sql`
+
+### Checklist de Implantação
+- [x] Código atualizado enviado ao GitHub (sem arquivos `.env` reais).
+- [x] Banco PostgreSQL criado no Render, conectado e inicializado com `schema.sql` (`npm run db:init`).
+- [x] Variáveis de ambiente configuradas no Render (`NODE_ENV`, `DATABASE_URL`, `DB_SSL`, `JWT_SECRET`, `CORS_ORIGIN`).
+- [x] Backend publicado no Render com comunicação CORS liberada para `https://agenda-mei-pi.vercel.app`.
+- [x] Frontend publicado na Vercel com `VITE_API_URL` apontando para `https://agenda-mei.onrender.com/api`.
+- [x] Testado em produção: Cadastro, Login, Clientes, Serviços e Agenda.
+- [ ] Validar em produção: tela de Perfil (`GET/PUT /api/users/profile`).
+- [ ] Pendências de evolução do MVP: integração com API/banco para **Alertas de Prazos** (atualmente em `localStorage`) e **Relatórios** (atualmente com dados simulados).
